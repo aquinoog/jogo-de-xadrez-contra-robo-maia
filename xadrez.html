@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d2027">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Xadrez contra a Maia</title>
+<style>
+:root{--bg:#1d2027;--card:#272b34;--line:#3a3f4b;--txt:#eceef2;--mut:#a3a9b6;--acc:#7bb661;--warn:#e0a640;--bad:#e06c60;--light:#eeeed2;--dark:#769656}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+h1{font-size:18px}
+#app{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:flex-start;max-width:1100px;margin:0 auto}
+#left{--sz:min(calc(100vw - 16px),calc(100vh - 130px),640px);width:var(--sz);min-width:280px;display:flex;flex-direction:column;gap:6px}
+#left.comAval{--sz:min(calc(100vw - 16px),calc(100vh - 110px),662px)}
+@supports (height:100dvh){#left{--sz:min(calc(100vw - 16px),calc(100dvh - 130px),640px)}}
+@media (max-width:760px){#left,#left.comAval{--sz:min(calc(100vw - 16px),640px)}}
+.jog{display:flex;justify-content:space-between;align-items:center;min-height:34px;gap:8px}
+.jog .nome{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jog .sub{color:var(--mut);font-weight:400;margin-left:8px;font-size:13px}
+.relogio{font:600 20px ui-monospace,Menlo,Consolas,monospace;background:var(--card);border-radius:6px;padding:3px 10px;color:var(--mut)}
+.relogio.ativo{background:#e9ebef;color:#111}
+.relogio.pouco.ativo{background:var(--bad);color:#fff}
+#tabuleiroLinha{display:flex;gap:6px}
+#aval{display:none;width:16px;background:#444;border-radius:4px;position:relative;overflow:hidden;flex:none}
+#aval.on{display:block}
+#avalBranco{position:absolute;left:0;right:0;bottom:0;height:50%;background:#f4f4f4;transition:height .4s}
+#aval.inv #avalBranco{bottom:auto;top:0}
+#tabWrap{position:relative;flex:1;aspect-ratio:1}
+#tab{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:4px;overflow:hidden}
+.c{position:relative;background:var(--light);cursor:pointer}
+.c.e{background:var(--dark)}
+.c.ult::before,.c.sel::before{content:"";position:absolute;inset:0;background:rgba(250,230,60,.5)}
+.c.sel::before{background:rgba(40,150,220,.5)}
+.c.xeque::before{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(255,30,30,.85) 20%,rgba(255,30,30,0) 75%)}
+.c img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.c.leg::after{content:"";position:absolute;left:35%;top:35%;width:30%;height:30%;border-radius:50%;background:rgba(0,0,0,.25);pointer-events:none}
+.c.leg.cap::after{left:0;top:0;width:100%;height:100%;background:none;border:5px solid rgba(0,0,0,.25)}
+.coord{position:absolute;font-size:10px;font-weight:700;color:var(--dark);pointer-events:none}
+.c.e .coord{color:var(--light)}
+.coord.f{right:2px;bottom:0}.coord.r{left:2px;top:0}
+#seta{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
+#fantasma{position:fixed;pointer-events:none;z-index:50;display:none}
+#status{min-height:22px;text-align:center;color:var(--mut)}
+#painel{flex:1;min-width:280px;max-width:420px;display:flex;flex-direction:column;gap:10px}
+@media (max-width:760px){#painel{max-width:640px;flex-basis:100%}}
+.card{background:var(--card);border-radius:10px;padding:12px}
+.botoes{display:flex;flex-wrap:wrap;gap:6px}
+button,select{font:inherit;color:var(--txt);background:#383d49;border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:42px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+button.prim{background:var(--acc);border-color:var(--acc);color:#10210a;font-weight:700}
+label.chk{display:flex;gap:8px;align-items:center;min-height:36px}
+label.chk input{width:20px;height:20px}
+#lances{max-height:220px;overflow:auto;display:grid;grid-template-columns:3em 1fr 1fr;gap:2px 8px;font-variant-numeric:tabular-nums;align-content:start}
+#lances .n{color:var(--mut)}
+#carga{display:flex;flex-direction:column;gap:8px}
+.barra{height:8px;background:#14161b;border-radius:4px;overflow:hidden}
+.barra i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.aviso{border:2px solid var(--bad);background:#43262a;border-radius:10px;padding:12px}
+.aviso button{margin-top:8px}
+.oculto{display:none!important}
+dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:18px;width:min(92vw,380px);margin:auto}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h2{font-size:17px;margin-bottom:10px}
+dialog label{display:block;margin:10px 0;color:var(--mut)}
+dialog select{width:100%;margin-top:4px}
+#promo .botoes button{width:72px;height:72px;padding:4px}
+#promo img{width:100%;height:100%}
+.erro{border-top:1px solid var(--line);padding:8px 0}
+.erro b{color:var(--warn)}
+.peq{font-size:12px;color:var(--mut)}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="left">
+    <div class="jog"><div class="nome" id="nomeCima"></div><div class="relogio oculto" id="relCima"></div></div>
+    <div id="tabuleiroLinha">
+      <div id="aval" title="Avaliação (Stockfish)"><div id="avalBranco"></div></div>
+      <div id="tabWrap"><div id="tab"></div><svg id="seta" viewBox="0 0 8 8"></svg></div>
+    </div>
+    <div class="jog"><div class="nome" id="nomeBaixo"></div><div class="relogio oculto" id="relBaixo"></div></div>
+    <div id="status" role="status" aria-live="polite"></div>
+  </main>
+  <aside id="painel">
+    <h1>Xadrez contra a Maia</h1>
+    <div class="card" id="carga">
+      <div><span id="txtMaia">Robô Maia-3: preparando…</span><div class="barra"><i id="barMaia"></i></div></div>
+      <div><span id="txtSf">Analisador Stockfish: preparando…</span><div class="barra"><i id="barSf"></i></div></div>
+    </div>
+    <div class="aviso oculto" id="avisoMaia" role="alert">
+      <b>A Maia não carregou. O robô não vai jogar.</b>
+      <div id="avisoMaiaTxt" class="peq"></div>
+      <button id="btTentar">Tentar de novo</button>
+    </div>
+    <div class="aviso oculto" id="avisoReserva" role="status"></div>
+    <div class="card botoes">
+      <button class="prim" id="btNovo">Nova partida</button>
+      <button id="btVoltar">Voltar lance</button>
+      <button id="btInverter">Inverter</button>
+      <button id="btDesistir">Desistir</button>
+      <button id="btReiniciar">Reiniciar</button>
+    </div>
+    <div class="card">
+      <label class="chk"><input type="checkbox" id="chkDica"> Botão de dica</label>
+      <label class="chk"><input type="checkbox" id="chkAval"> Barra de avaliação</label>
+      <button id="btDica" class="oculto">Mostrar dica</button>
+      <div id="txtDica" class="peq"></div>
+    </div>
+    <div class="card oculto" id="revisao"></div>
+    <div class="card">
+      <div id="lances"></div>
+      <div class="botoes" style="margin-top:10px">
+        <button id="btCopiar">Copiar PGN</button>
+        <button id="btBaixar">Baixar PGN</button>
+        <button id="btRevisar" class="oculto">Analisar meus erros</button>
+      </div>
+    </div>
+    <div class="peq">Robô: rede <a href="https://github.com/CSSLab/maia3" target="_blank" rel="noopener">Maia-3</a> (CSSLab). Análise: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js</a> (GPLv3). Peças: cburnett, de Colin M.L. Burnett (GPLv2+). <span id="fonteModelo"></span></div>
+  </aside>
+</div>
+<img id="fantasma" alt="">
+
+<dialog id="dlgNovo">
+  <h2>Nova partida</h2>
+  <label>Nível do robô<select id="selRating"></select></label>
+  <label>Sua cor<select id="selCor"><option value="w">Brancas</option><option value="b">Pretas</option><option value="s">Sortear</option></select></label>
+  <label>Relógio<select id="selTempo">
+    <option value="0">Sem relógio</option><option value="180+2">3 min + 2 s</option><option value="300+3">5 min + 3 s</option>
+    <option value="600+0">10 min</option><option value="900+10">15 min + 10 s</option><option value="1800+0">30 min</option></select></label>
+  <div class="botoes" style="justify-content:flex-end;margin-top:14px"><button id="btCancelar">Cancelar</button><button class="prim" id="btComecar">Começar</button></div>
+</dialog>
+<dialog id="promo"><h2>Promover para</h2><div class="botoes" id="promoOps"></div></dialog>
+
+<script type="text/js-worker" id="srcMaia">
+// Worker da Maia-3: baixa o modelo, guarda em IndexedDB e roda a rede fora da tela.
+// Limita a memória compartilhada pedida pelo ONNX Runtime (evita "Out of memory" no iPhone),
+// como faz o site oficial da Maia (public/maia-worker.js).
+const MemoriaNativa = WebAssembly.Memory;
+WebAssembly.Memory = function (d) {
+  return new MemoriaNativa(d && d.shared && d.maximum > 4096 ? Object.assign({}, d, { maximum: 4096 }) : d);
+};
+WebAssembly.Memory.prototype = MemoriaNativa.prototype;
+let sessao = null, formato = null;
+
+function banco() {
+  return new Promise((ok, erro) => {
+    const r = indexedDB.open('xadrez-maia', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('arquivos');
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => erro(r.error);
+  });
+}
+async function ler(chave) {
+  try {
+    const db = await banco();
+    return await new Promise(ok => {
+      const r = db.transaction('arquivos').objectStore('arquivos').get(chave);
+      r.onsuccess = () => ok(r.result); r.onerror = () => ok(null);
+    });
+  } catch (e) { return null; }
+}
+async function gravar(chave, valor) {
+  try {
+    const db = await banco();
+    db.transaction('arquivos', 'readwrite').objectStore('arquivos').put(valor, chave);
+  } catch (e) { /* sem armazenamento: baixa de novo na próxima vez */ }
+}
+async function baixar(url, tamanho, rotulo) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const leitor = r.body.getReader(), partes = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await leitor.read();
+    if (done) break;
+    partes.push(value); n += value.length;
+    postMessage({ tipo: 'progresso', rotulo, p: Math.min(1, n / tamanho) });
+  }
+  const buf = new Uint8Array(n);
+  let pos = 0;
+  for (const p of partes) { buf.set(p, pos); pos += p.length; }
+  return buf;
+}
+
+async function iniciar(cfg) {
+  importScripts(cfg.ortBase + 'ort.wasm.min.js');
+  ort.env.wasm.numThreads = 1;
+  ort.env.wasm.wasmPaths = cfg.ortBase;
+  ort.env.wasm.wasmBinary = await baixar(cfg.ortBase + 'ort-wasm-simd-threaded.wasm', cfg.wasmTamanho, 'motor de rede neural');
+  const falhas = [];
+  for (const f of cfg.fontes) {
+    try {
+      let bytes = await ler(f.url);
+      const doCache = !!bytes;
+      if (!bytes) {
+        bytes = await baixar(f.url, f.tamanho, 'modelo Maia-3');
+        if (bytes.length !== f.tamanho) throw new Error('tamanho inesperado (' + bytes.length + ' bytes)');
+        if (f.sha256 && self.crypto && crypto.subtle) {
+          const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('');
+          if (h !== f.sha256) throw new Error('arquivo diferente do esperado (hash)');
+        }
+      }
+      postMessage({ tipo: 'progresso', rotulo: 'iniciando a rede', p: 1 });
+      sessao = await ort.InferenceSession.create(bytes, { graphOptimizationLevel: 'basic' });
+      if (!doCache) await gravar(f.url, bytes);
+      formato = f;
+      postMessage({ tipo: 'pronto', fonte: f.nome, reserva: falhas.length ? falhas.join(' | ') : '' });
+      return;
+    } catch (e) { falhas.push(f.nome + ': ' + (e && e.message || e)); }
+  }
+  throw new Error(falhas.join(' | '));
+}
+
+onmessage = async ev => {
+  const m = ev.data;
+  try {
+    if (m.tipo === 'iniciar') await iniciar(m.cfg);
+    else {
+      // Modelo principal: 8 posições e rating int32. Reserva: só a posição atual e rating float.
+      let tokens = m.tokens;
+      if (!formato.historico) {
+        tokens = new Float32Array(768);
+        for (let casa = 0; casa < 64; casa++) tokens.set(m.tokens.subarray(casa * 96 + 84, casa * 96 + 96), casa * 12);
+      }
+      const elo = v => formato.historico
+        ? new ort.Tensor('int32', Int32Array.of(v), [1])
+        : new ort.Tensor('float32', Float32Array.of(v), [1]);
+      const nomes = formato.historico ? ['self_elo', 'oppo_elo'] : ['elo_self', 'elo_oppo'];
+      const r = await sessao.run({
+        tokens: new ort.Tensor('float32', tokens, [1, 64, formato.historico ? 96 : 12]),
+        [nomes[0]]: elo(m.eloProprio),
+        [nomes[1]]: elo(m.eloOponente)
+      });
+      postMessage({ tipo: 'resultado', id: m.id, lances: new Float32Array(r.logits_move.data), valor: new Float32Array(r.logits_value.data) });
+    }
+  } catch (e) {
+    postMessage({ tipo: 'erro', id: m.id, msg: String(e && e.message || e) });
+  }
+};
+</script>
+
+<script>
+'use strict';
+const PECAS = {"wP": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxwYXRoIGZpbGw9IiNmZmYiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2Utd2lkdGg9IjEuNSIgZD0iTTIyLjUgOWMtMi4yMSAwLTQgMS43OS00IDQgMCAuODkuMjkgMS43MS43OCAyLjM4QzE3LjMzIDE2LjUgMTYgMTguNTkgMTYgMjFjMCAyLjAzLjk0IDMuODQgMi40MSA1LjAzLTMgMS4wNi03LjQxIDUuNTUtNy40MSAxMy40N2gyM2MwLTcuOTItNC40MS0xMi40MS03LjQxLTEzLjQ3IDEuNDctMS4xOSAyLjQxLTMgMi40MS01LjAzIDAtMi40MS0xLjMzLTQuNS0zLjI4LTUuNjIuNDktLjY3Ljc4LTEuNDkuNzgtMi4zOCAwLTIuMjEtMS43OS00LTQtNHoiLz48L3N2Zz4=", "wN": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxnIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41Ij48cGF0aCBmaWxsPSIjZmZmIiBkPSJNMjIgMTBjMTAuNSAxIDE2LjUgOCAxNiAyOUgxNWMwLTkgMTAtNi41IDgtMjEiLz48cGF0aCBmaWxsPSIjZmZmIiBkPSJNMjQgMThjLjM4IDIuOTEtNS41NSA3LjM3LTggOS0zIDItMi44MiA0LjM0LTUgNC0xLjA0Mi0uOTQgMS40MS0zLjA0IDAtMy0xIDAgLjE5IDEuMjMtMSAyLTEgMC00LjAwMyAxLTQtNCAwLTIgNi0xMiA2LTEyczEuODktMS45IDItMy41Yy0uNzMtLjk5NC0uNS0yLS41LTMgMS0xIDMgMi41IDMgMi41aDJzLjc4LTEuOTkyIDIuNS0zYzEgMCAxIDMgMSAzIi8+PHBhdGggZmlsbD0iIzAwMCIgZD0iTTkuNSAyNS41YS41LjUgMCAxIDEtMSAwIC41LjUgMCAxIDEgMSAwbTUuNDMzLTkuNzVhLjUgMS41IDMwIDEgMS0uODY2LS41LjUgMS41IDMwIDEgMSAuODY2LjUiLz48L2c+PC9zdmc+", "wB": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxnIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41Ij48ZyBmaWxsPSIjZmZmIiBzdHJva2UtbGluZWNhcD0iYnV0dCI+PHBhdGggZD0iTTkgMzZjMy4zOS0uOTcgMTAuMTEuNDMgMTMuNS0yIDMuMzkgMi40MyAxMC4xMSAxLjAzIDEzLjUgMiAwIDAgMS42NS41NCAzIDItLjY4Ljk3LTEuNjUuOTktMyAuNS0zLjM5LS45Ny0xMC4xMS40Ni0xMy41LTEtMy4zOSAxLjQ2LTEwLjExLjAzLTEzLjUgMS0xLjM1LjQ5LTIuMzIuNDctMy0uNSAxLjM1LTEuOTQgMy0yIDMtMnoiLz48cGF0aCBkPSJNMTUgMzJjMi41IDIuNSAxMi41IDIuNSAxNSAwIC41LTEuNSAwLTIgMC0yIDAtMi41LTIuNS00LTIuNS00IDUuNS0xLjUgNi0xMS41LTUtMTUuNS0xMSA0LTEwLjUgMTQtNSAxNS41IDAgMC0yLjUgMS41LTIuNSA0IDAgMC0uNS41IDAgMnoiLz48cGF0aCBkPSJNMjUgOGEyLjUgMi41IDAgMSAxLTUgMCAyLjUgMi41IDAgMSAxIDUgMHoiLz48L2c+PHBhdGggc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgZD0iTTE3LjUgMjZoMTBNMTUgMzBoMTVtLTcuNS0xNC41djVNMjAgMThoNSIvPjwvZz48L3N2Zz4=", "wR": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxnIGZpbGw9IiNmZmYiIGZpbGwtcnVsZT0iZXZlbm9kZCIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41Ij48cGF0aCBzdHJva2UtbGluZWNhcD0iYnV0dCIgZD0iTTkgMzloMjd2LTNIOXptMy0zdi00aDIxdjR6bS0xLTIyVjloNHYyaDVWOWg1djJoNVY5aDR2NSIvPjxwYXRoIGQ9Im0zNCAxNC0zIDNIMTRsLTMtMyIvPjxwYXRoIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBkPSJNMzEgMTd2MTIuNUgxNFYxNyIvPjxwYXRoIGQ9Im0zMSAyOS41IDEuNSAyLjVoLTIwbDEuNS0yLjUiLz48cGF0aCBmaWxsPSJub25lIiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBkPSJNMTEgMTRoMjMiLz48L2c+PC9zdmc+", "wQ": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxnIGZpbGw9IiNmZmYiIGZpbGwtcnVsZT0iZXZlbm9kZCIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41Ij48cGF0aCBkPSJNOCAxMmEyIDIgMCAxIDEtNCAwIDIgMiAwIDEgMSA0IDBtMTYuNS00LjVhMiAyIDAgMSAxLTQgMCAyIDIgMCAxIDEgNCAwTTQxIDEyYTIgMiAwIDEgMS00IDAgMiAyIDAgMSAxIDQgME0xNiA4LjVhMiAyIDAgMSAxLTQgMCAyIDIgMCAxIDEgNCAwTTMzIDlhMiAyIDAgMSAxLTQgMCAyIDIgMCAxIDEgNCAwIi8+PHBhdGggc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIGQ9Ik05IDI2YzguNS0xLjUgMjEtMS41IDI3IDBsMi0xMi03IDExVjExbC01LjUgMTMuNS0zLTE1LTMgMTUtNS41LTE0VjI1TDcgMTR6Ii8+PHBhdGggc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIGQ9Ik05IDI2YzAgMiAxLjUgMiAyLjUgNCAxIDEuNSAxIDEgLjUgMy41LTEuNSAxLTEuNSAyLjUtMS41IDIuNS0xLjUgMS41LjUgMi41LjUgMi41IDYuNSAxIDE2LjUgMSAyMyAwIDAgMCAxLjUtMSAwLTIuNSAwIDAgLjUtMS41LTEtMi41LS41LTIuNS0uNS0yIC41LTMuNSAxLTIgMi41LTIgMi41LTQtOC41LTEuNS0xOC41LTEuNS0yNyAweiIvPjxwYXRoIGZpbGw9Im5vbmUiIGQ9Ik0xMS41IDMwYzMuNS0xIDE4LjUtMSAyMiAwTTEyIDMzLjVjNi0xIDE1LTEgMjEgMCIvPjwvZz48L3N2Zz4=", "wK": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgdmlld0JveD0iMCAwIDQ1IDQ1Ij48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2Utd2lkdGg9IjEuNSI+PHBhdGggc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgZD0iTTIyLjUgMTEuNjNWNk0yMCA4aDUiLz48cGF0aCBmaWxsPSIjZmZmIiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgZD0iTTIyLjUgMjVzNC41LTcuNSAzLTEwLjVjMCAwLTEtMi41LTMtMi41cy0zIDIuNS0zIDIuNWMtMS41IDMgMyAxMC41IDMgMTAuNSIvPjxwYXRoIGZpbGw9IiNmZmYiIGQ9Ik0xMS41IDM3YzUuNSAzLjUgMTUuNSAzLjUgMjEgMHYtN3M5LTQuNSA2LTEwLjVjLTQtNi41LTEzLjUtMy41LTE2IDRWMjd2LTMuNWMtMy41LTcuNS0xMy0xMC41LTE2LTQtMyA2IDUgMTAgNSAxMHoiLz48cGF0aCBkPSJNMTEuNSAzMGM1LjUtMyAxNS41LTMgMjEgMG0tMjEgMy41YzUuNS0zIDE1LjUtMyAyMSAwbS0yMSAzLjVjNS41LTMgMTUuNS0zIDIxIDAiLz48L2c+PC9zdmc+", "bP": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxwYXRoIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2Utd2lkdGg9IjEuNSIgZD0iTTIyLjUgOWE0IDQgMCAwIDAtMy4yMiA2LjM4IDYuNDggNi40OCAwIDAgMC0uODcgMTAuNjVjLTMgMS4wNi03LjQxIDUuNTUtNy40MSAxMy40N2gyM2MwLTcuOTItNC40MS0xMi40MS03LjQxLTEzLjQ3YTYuNDYgNi40NiAwIDAgMC0uODctMTAuNjVBNC4wMSA0LjAxIDAgMCAwIDIyLjUgOXoiLz48L3N2Zz4=", "bN": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxnIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41Ij48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMjIgMTBjMTAuNSAxIDE2LjUgOCAxNiAyOUgxNWMwLTkgMTAtNi41IDgtMjEiLz48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMjQgMThjLjM4IDIuOTEtNS41NSA3LjM3LTggOS0zIDItMi44MiA0LjM0LTUgNC0xLjA0LS45NCAxLjQxLTMuMDQgMC0zLTEgMCAuMTkgMS4yMy0xIDItMSAwLTQgMS00LTQgMC0yIDYtMTIgNi0xMnMxLjg5LTEuOSAyLTMuNWMtLjczLTEtLjUtMi0uNS0zIDEtMSAzIDIuNSAzIDIuNWgycy43OC0yIDIuNS0zYzEgMCAxIDMgMSAzIi8+PHBhdGggZmlsbD0iI2VjZWNlYyIgc3Ryb2tlPSIjZWNlY2VjIiBkPSJNOS41IDI1LjVhLjUuNSAwIDEgMS0xIDAgLjUuNSAwIDEgMSAxIDBtNS40My05Ljc1YS41IDEuNSAzMCAxIDEtLjg2LS41LjUgMS41IDMwIDEgMSAuODYuNSIvPjxwYXRoIGZpbGw9IiNlY2VjZWMiIHN0cm9rZT0ibm9uZSIgZD0ibTI0LjU1IDEwLjQtLjQ1IDEuNDUuNS4xNWMzLjE1IDEgNS42NSAyLjQ5IDcuOSA2Ljc1UzM1Ljc1IDI5LjA2IDM1LjI1IDM5bC0uMDUuNWgyLjI1bC4wNS0uNWMuNS0xMC4wNi0uODgtMTYuODUtMy4yNS0yMS4zNHMtNS43OS02LjY0LTkuMTktNy4xNnoiLz48L2c+PC9zdmc+", "bB": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxnIGZpbGw9Im5vbmUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41Ij48ZyBmaWxsPSIjMDAwIiBzdHJva2UtbGluZWNhcD0iYnV0dCI+PHBhdGggZD0iTTkgMzZjMy40LTEgMTAuMS40IDEzLjUtMiAzLjQgMi40IDEwLjEgMSAxMy41IDIgMCAwIDEuNi41IDMgMi0uNyAxLTEuNiAxLTMgLjUtMy40LTEtMTAuMS41LTEzLjUtMS0zLjQgMS41LTEwLjEgMC0xMy41IDEtMS40LjUtMi4zLjUtMy0uNSAxLjQtMiAzLTIgMy0yeiIvPjxwYXRoIGQ9Ik0xNSAzMmMyLjUgMi41IDEyLjUgMi41IDE1IDAgLjUtMS41IDAtMiAwLTIgMC0yLjUtMi41LTQtMi41LTQgNS41LTEuNSA2LTExLjUtNS0xNS41LTExIDQtMTAuNSAxNC01IDE1LjUgMCAwLTIuNSAxLjUtMi41IDQgMCAwLS41LjUgMCAyeiIvPjxwYXRoIGQ9Ik0yNSA4YTIuNSAyLjUgMCAxIDEtNSAwIDIuNSAyLjUgMCAxIDEgNSAweiIvPjwvZz48cGF0aCBzdHJva2U9IiNlY2VjZWMiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIGQ9Ik0xNy41IDI2aDEwTTE1IDMwaDE1bS03LjUtMTQuNXY1TTIwIDE4aDUiLz48L2c+PC9zdmc+", "bR": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxnIGZpbGwtcnVsZT0iZXZlbm9kZCIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41Ij48cGF0aCBzdHJva2UtbGluZWNhcD0iYnV0dCIgZD0iTTkgMzloMjd2LTNIOXptMy41LTcgMS41LTIuNWgxN2wxLjUgMi41em0tLjUgNHYtNGgyMXY0eiIvPjxwYXRoIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBkPSJNMTQgMjkuNXYtMTNoMTd2MTN6Ii8+PHBhdGggc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIGQ9Ik0xNCAxNi41IDExIDE0aDIzbC0zIDIuNXpNMTEgMTRWOWg0djJoNVY5aDV2Mmg1VjloNHY1eiIvPjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2VjZWNlYyIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgc3Ryb2tlLXdpZHRoPSIxIiBkPSJNMTIgMzUuNWgyMW0tMjAtNGgxOW0tMTgtMmgxN20tMTctMTNoMTdNMTEgMTRoMjMiLz48L2c+PC9zdmc+", "bQ": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgd2lkdGg9IjQ1IiBoZWlnaHQ9IjQ1IiB2aWV3Qm94PSIwIDAgNDUgNDUiPjxnIGZpbGwtcnVsZT0iZXZlbm9kZCIgc3Ryb2tlPSIjMDAwIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS13aWR0aD0iMS41Ij48ZyBzdHJva2U9Im5vbmUiPjxjaXJjbGUgY3g9IjYiIGN5PSIxMiIgcj0iMi43NSIvPjxjaXJjbGUgY3g9IjE0IiBjeT0iOSIgcj0iMi43NSIvPjxjaXJjbGUgY3g9IjIyLjUiIGN5PSI4IiByPSIyLjc1Ii8+PGNpcmNsZSBjeD0iMzEiIGN5PSI5IiByPSIyLjc1Ii8+PGNpcmNsZSBjeD0iMzkiIGN5PSIxMiIgcj0iMi43NSIvPjwvZz48cGF0aCBzdHJva2UtbGluZWNhcD0iYnV0dCIgZD0iTTkgMjZjOC41LTEuNSAyMS0xLjUgMjcgMGwyLjUtMTIuNUwzMSAyNWwtLjMtMTQuMS01LjIgMTMuNi0zLTE0LjUtMyAxNC41LTUuMi0xMy42TDE0IDI1IDYuNSAxMy41eiIvPjxwYXRoIHN0cm9rZS1saW5lY2FwPSJidXR0IiBkPSJNOSAyNmMwIDIgMS41IDIgMi41IDQgMSAxLjUgMSAxIC41IDMuNS0xLjUgMS0xLjUgMi41LTEuNSAyLjUtMS41IDEuNS41IDIuNS41IDIuNSA2LjUgMSAxNi41IDEgMjMgMCAwIDAgMS41LTEgMC0yLjUgMCAwIC41LTEuNS0xLTIuNS0uNS0yLjUtLjUtMiAuNS0zLjUgMS0yIDIuNS0yIDIuNS00LTguNS0xLjUtMTguNS0xLjUtMjcgMHoiLz48cGF0aCBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0iYnV0dCIgZD0iTTExIDM4LjVhMzUgMzUgMSAwIDAgMjMgMCIvPjxwYXRoIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2VjZWNlYyIgZD0iTTExIDI5YTM1IDM1IDEgMCAxIDIzIDBtLTIxLjUgMi41aDIwbS0yMSAzYTM1IDM1IDEgMCAwIDIyIDBtLTIzIDNhMzUgMzUgMSAwIDAgMjQgMCIvPjwvZz48L3N2Zz4=", "bK": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHN0eWxlPSJjb2xvci1zY2hlbWU6bGlnaHQgb25seSIgdmlld0JveD0iMCAwIDQ1IDQ1Ij48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2Utd2lkdGg9IjEuNSI+PHBhdGggc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgZD0iTTIyLjUgMTEuNlY2Ii8+PHBhdGggZmlsbD0iIzAwMCIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIGQ9Ik0yMi41IDI1czQuNS03LjUgMy0xMC41YzAgMC0xLTIuNS0zLTIuNXMtMyAyLjUtMyAyLjVjLTEuNSAzIDMgMTAuNSAzIDEwLjUiLz48cGF0aCBmaWxsPSIjMDAwIiBkPSJNMTEuNSAzN2EyMi4zIDIyLjMgMCAwIDAgMjEgMHYtN3M5LTQuNSA2LTEwLjVjLTQtNi41LTEzLjUtMy41LTE2IDRWMjd2LTMuNWMtMy41LTcuNS0xMy0xMC41LTE2LTQtMyA2IDUgMTAgNSAxMHoiLz48cGF0aCBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBkPSJNMjAgOGg1Ii8+PHBhdGggc3Ryb2tlPSIjZWNlY2VjIiBkPSJNMzIgMjkuNXM4LjUtNCA2LTkuN0MzNC4xIDE0IDI1IDE4IDIyLjUgMjQuNnYyLjEtMi4xQzIwIDE4IDkuOSAxNCA3IDE5LjljLTIuNSA1LjYgNC44IDkgNC44IDkiLz48cGF0aCBzdHJva2U9IiNlY2VjZWMiIGQ9Ik0xMS41IDMwYzUuNS0zIDE1LjUtMyAyMSAwbS0yMSAzLjVjNS41LTMgMTUuNS0zIDIxIDBtLTIxIDMuNWM1LjUtMyAxNS41LTMgMjEgMCIvPjwvZz48L3N2Zz4="};
+const CFG = {
+  chess: 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js',
+  ortBase: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/',
+  wasmTamanho: 14848852,
+  sfBase: 'https://unpkg.com/stockfish@19.0.2/bin/stockfish-19-lite-single',
+  sfTamanho: 1845971,
+  // Fontes do MESMO robô (Maia-3). Nunca há outro robô como reserva.
+  fontes: [
+ {
+  "nome": "Hugging Face, cstr/maia3-onnx-int32 (Maia-3 5M)",
+  "url": "https://huggingface.co/cstr/maia3-onnx-int32/resolve/032064923ede496a0c2b7ef229c993768e891cc7/maia3_5m_int32.onnx",
+  "tamanho": 22423285,
+  "sha256": "f7734c6f6e88821b1373225102e2f6063f86223f064978a30630a592e2af3e87",
+  "historico": true
+ },
+ {
+  "nome": "repositório oficial da CSSLab no GitHub",
+  "url": "https://raw.githubusercontent.com/CSSLab/maia-platform-frontend/c0bb058793b4ece9078d3b726729831bfcad43db/public/maia3/maia3_simplified.onnx",
+  "tamanho": 45683801,
+  "sha256": "47172964fecdc8ee8018e15059dc679baef550766bc7adacec227ada1288624b",
+  "historico": false
+ }
+]
+};
+const NOMES = { p: 'peão', n: 'cavalo', b: 'bispo', r: 'torre', q: 'dama', k: 'rei' };
+const VALOR = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const $ = id => document.getElementById(id);
+const Maius = s => s[0].toUpperCase() + s.slice(1);
+const artigo = t => (t === 'r' || t === 'q') ? 'a' : 'o';
+const dormir = ms => new Promise(r => setTimeout(r, ms));
+
+let Chess;               // vem do chess.js
+let jogo;                // instância da partida (com histórico)
+let E = null;            // estado salvo: rating, cor, relógio, lances
+let invertido = false, selecionada = null, geracao = 0, pensando = false;
+let maiaPronta = false, sfPronto = false;
+const opcoes = { dica: false, aval: false };
+
+/* ================= Regras auxiliares ================= */
+const uciDe = m => m.from + m.to + (m.promotion || '');
+function jogarUci(c, uci) {
+  return c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+}
+function descrever(m) {
+  let t;
+  if (m.san.startsWith('O-O-O')) t = 'Roque grande';
+  else if (m.san.startsWith('O-O')) t = 'Roque pequeno';
+  else if (m.captured) t = `${Maius(NOMES[m.piece])} de ${m.from} captura ${artigo(m.captured)} ${NOMES[m.captured]} em ${m.to}`;
+  else t = `${Maius(NOMES[m.piece])} de ${m.from} para ${m.to}`;
+  if (m.promotion) t += ` e vira ${NOMES[m.promotion]}`;
+  if (m.san.endsWith('#')) t += ' (xeque-mate)';
+  else if (m.san.endsWith('+')) t += ' (xeque)';
+  return t;
+}
+function temMaterialParaMate(c, cor) {
+  const ps = c.board().flat().filter(p => p && p.color === cor && p.type !== 'k');
+  return ps.length > 1 || ps.some(p => 'prq'.includes(p.type));
+}
+function resultadoDasRegras(c) {
+  if (c.isCheckmate()) return { r: c.turn() === 'w' ? '0-1' : '1-0', motivo: 'Xeque-mate' };
+  if (c.isStalemate()) return { r: '1/2-1/2', motivo: 'Empate por afogamento' };
+  if (c.isInsufficientMaterial()) return { r: '1/2-1/2', motivo: 'Empate por material insuficiente' };
+  if (c.isThreefoldRepetition()) return { r: '1/2-1/2', motivo: 'Empate por repetição (três vezes)' };
+  if (c.isDrawByFiftyMoves()) return { r: '1/2-1/2', motivo: 'Empate pela regra dos 50 lances' };
+  return null;
+}
+
+/* ================= Maia-3 ================= */
+const PROMO = ['q', 'r', 'b', 'n'], TIPOS = 'pnbrqk';
+const casaN = s => (s.charCodeAt(0) - 97) + 8 * (Number(s[1]) - 1);
+const espelhar = s => s[0] + (9 - Number(s[1]));
+function indiceLance(from, to, promo) {
+  if (promo) return 4096 + ((from.charCodeAt(0) - 97) * 8 + (to.charCodeAt(0) - 97)) * 4 + PROMO.indexOf(promo);
+  return casaN(from) * 64 + casaN(to);
+}
+// Uma posição: 64 casas x 12 canais, do ponto de vista de quem vai jogar NAQUELA posição.
+function tokensPosicao(fen) {
+  const [linhas, vez] = fen.split(' '), t = new Float32Array(768), pretas = vez === 'b';
+  linhas.split('/').forEach((linha, i) => {
+    let col = 0;
+    for (const ch of linha) {
+      if (ch >= '1' && ch <= '8') { col += Number(ch); continue; }
+      const preta = ch === ch.toLowerCase();
+      const casa = (pretas ? i : 7 - i) * 8 + col++;
+      t[casa * 12 + TIPOS.indexOf(ch.toLowerCase()) + (preta !== pretas ? 6 : 0)] = 1;
+    }
+  });
+  return t;
+}
+// Entrada completa [64, 96]: as 8 últimas posições, da mais antiga à atual.
+// Com menos de 8, repete a mais antiga no começo (como maia3/dataset.py).
+function tokensHistorico(c) {
+  const fens = c.history({ verbose: true }).slice(-7).map(m => m.before).concat(c.fen());
+  const posicoes = fens.map(tokensPosicao);
+  while (posicoes.length < 8) posicoes.unshift(posicoes[0]);
+  const t = new Float32Array(64 * 96);
+  for (let casa = 0; casa < 64; casa++)
+    posicoes.forEach((p, i) => t.set(p.subarray(casa * 12, casa * 12 + 12), casa * 96 + i * 12));
+  return t;
+}
+let maiaW = null, maiaSeq = 0;
+const maiaPend = new Map();
+function iniciarMaia() {
+  maiaPronta = false;
+  if (maiaW) maiaW.terminate();
+  $('avisoMaia').classList.add('oculto'); $('avisoReserva').classList.add('oculto'); $('carga').classList.remove('oculto');
+  const falhou = msg => {
+    maiaPronta = false;
+    $('avisoMaia').classList.remove('oculto'); $('avisoMaiaTxt').textContent = msg;
+    $('txtMaia').textContent = 'Robô Maia-3: falhou';
+    for (const p of maiaPend.values()) p.erro(new Error(msg));
+    maiaPend.clear(); atualizar();
+  };
+  try {
+    const url = URL.createObjectURL(new Blob([$('srcMaia').textContent], { type: 'text/javascript' }));
+    maiaW = new Worker(url);
+  } catch (e) { falhou('Não foi possível criar o processo da rede: ' + e.message); return; }
+  maiaW.onerror = e => falhou(e.message || 'Erro no processo da rede neural');
+  maiaW.onmessage = ({ data: m }) => {
+    if (m.tipo === 'progresso') {
+      $('txtMaia').textContent = `Robô Maia-3: ${m.rotulo} ${Math.round(m.p * 100)}%`;
+      $('barMaia').style.width = m.p * 100 + '%';
+    } else if (m.tipo === 'pronto') {
+      maiaPronta = true;
+      $('txtMaia').textContent = 'Robô Maia-3: pronto';
+      $('barMaia').style.width = '100%';
+      $('fonteModelo').textContent = 'Modelo carregado de: ' + m.fonte + '.';
+      $('avisoReserva').classList.toggle('oculto', !m.reserva);
+      $('avisoReserva').textContent = m.reserva ? `Atenção: o modelo principal não carregou. Em uso a cópia oficial da Maia-3 (${m.fonte}), que não vê os lances anteriores e pode repetir peças com mais frequência. Motivo: ${m.reserva}` : '';
+      esconderCarga(); atualizar(); vezDoRobo();
+    } else if (m.tipo === 'resultado') {
+      const p = maiaPend.get(m.id); maiaPend.delete(m.id); if (p) p.ok(m);
+    } else if (m.tipo === 'erro') {
+      const p = maiaPend.get(m.id); maiaPend.delete(m.id);
+      falhou(m.msg); if (p) p.erro(new Error(m.msg));
+    }
+  };
+  maiaW.postMessage({ tipo: 'iniciar', cfg: { ortBase: CFG.ortBase, wasmTamanho: CFG.wasmTamanho, fontes: CFG.fontes } });
+}
+function esconderCarga() {
+  if (maiaPronta && sfPronto) $('carga').classList.add('oculto');
+}
+// Probabilidades da Maia só para os lances legais (softmax restrito).
+async function politicaMaia(c, rating) {
+  const legais = c.moves({ verbose: true });
+  const res = await new Promise((ok, erro) => {
+    const id = ++maiaSeq;
+    maiaPend.set(id, { ok, erro });
+    maiaW.postMessage({ tipo: 'rodar', id, tokens: tokensHistorico(c), eloProprio: rating, eloOponente: rating });
+  });
+  const pretas = c.turn() === 'b';
+  const logits = legais.map(m => res.lances[indiceLance(pretas ? espelhar(m.from) : m.from, pretas ? espelhar(m.to) : m.to, m.promotion)]);
+  const max = Math.max(...logits), exps = logits.map(l => Math.exp(l - max)), soma = exps.reduce((a, b) => a + b, 0);
+  return legais.map((m, i) => ({ m, uci: uciDe(m), p: exps[i] / soma })).sort((a, b) => b.p - a.p);
+}
+// Sorteio ponderado, descartando os muito improváveis: abaixo de 2,5% ou de 8% do lance principal.
+function filtrarPolitica(pol) {
+  const corte = Math.min(pol[0].p, Math.max(0.025, 0.08 * pol[0].p));
+  const lista = pol.filter(x => x.p >= corte);
+  const soma = lista.reduce((a, x) => a + x.p, 0);
+  return lista.map(x => ({ ...x, p: x.p / soma }));
+}
+function sortear(lista) {
+  let r = Math.random();
+  for (const x of lista) { r -= x.p; if (r <= 0) return x; }
+  return lista[0];
+}
+function tempoDePensar(c, lista, escolhido) {
+  const hist = c.history({ verbose: true }), ult = hist[hist.length - 1];
+  const acaso = (a, b) => a + Math.random() * (b - a);
+  let ms;
+  if (c.moves().length === 1) ms = acaso(350, 700);
+  else if (ult && ult.captured && escolhido.m.captured && escolhido.m.to === ult.to) ms = acaso(450, 1100);
+  else if (hist.length < 12) ms = acaso(400, 1300);
+  else {
+    const entropia = -lista.reduce((a, x) => a + x.p * Math.log(x.p), 0);
+    ms = (700 + 1700 * entropia) * acaso(0.6, 1.5);
+    if (c.isCheck()) ms *= 0.7;
+  }
+  if (E && E.tempo !== '0') ms = Math.min(ms, Math.max(250, E.relogio[c.turn()] / 30));
+  return Math.min(ms, 7000);
+}
+async function vezDoRobo() {
+  if (!E || E.fim || pensando || !maiaPronta || jogo.turn() === E.cor) return;
+  const g = geracao, inicio = performance.now();
+  pensando = true; atualizar();
+  try {
+    const lista = filtrarPolitica(await politicaMaia(jogo, E.rating));
+    if (g !== geracao) return;
+    const x = sortear(lista);
+    await dormir(Math.max(0, tempoDePensar(jogo, lista, x) - (performance.now() - inicio)));
+    if (g !== geracao || E.fim) return;
+    pensando = false;
+    aplicar(x.uci);
+  } catch (e) {
+    console.error(e);
+  } finally {
+    if (g === geracao) { pensando = false; atualizar(); }
+  }
+}
+
+/* ================= Stockfish (só análise) ================= */
+let sfW = null, sfOuvinte = null, sfFila = [], sfAtual = null;
+async function baixarComProgresso(url, tamanho, aoProgredir) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const leitor = r.body.getReader();
+  let n = 0;
+  for (;;) {
+    const { done, value } = await leitor.read();
+    if (done) break;
+    n += value.length; aoProgredir(Math.min(1, n / tamanho));
+  }
+}
+async function iniciarStockfish() {
+  try {
+    // Baixa antes só para mostrar o progresso; o worker reaproveita o cache HTTP.
+    await baixarComProgresso(CFG.sfBase + '.wasm', CFG.sfTamanho, p => {
+      $('barSf').style.width = p * 100 + '%';
+      $('txtSf').textContent = `Analisador Stockfish: ${Math.round(p * 100)}%`;
+    });
+    const resposta = await fetch(CFG.sfBase + '.js');
+    if (!resposta.ok) throw new Error('HTTP ' + resposta.status);
+    const js = await resposta.text();
+    const urlJs = URL.createObjectURL(new Blob([js], { type: 'text/javascript' }));
+    sfW = new Worker(urlJs + '#' + encodeURIComponent(CFG.sfBase + '.wasm'));
+    await new Promise((ok, erro) => {
+      const limite = setTimeout(() => erro(new Error('tempo esgotado')), 60000);
+      sfW.onerror = e => erro(new Error(e.message || 'erro no motor'));
+      sfW.onmessage = ({ data }) => {
+        if (data === 'uciok') sfW.postMessage('isready');
+        if (data === 'readyok') { clearTimeout(limite); ok(); }
+      };
+      sfW.postMessage('uci');
+    });
+    sfW.onmessage = ({ data }) => { if (sfOuvinte && typeof data === 'string') sfOuvinte(data); };
+    sfPronto = true;
+    $('txtSf').textContent = 'Analisador Stockfish: pronto';
+    $('barSf').style.width = '100%';
+    esconderCarga(); atualizar(); proximaAnalise(); atualizarAval();
+  } catch (e) {
+    $('txtSf').textContent = 'Stockfish não carregou (' + e.message + '). Dica, avaliação e análise indisponíveis.';
+    if (sfW) sfW.terminate();
+    sfW = null; atualizar();
+  }
+}
+// Fila de análises. Uma nova "aval" substitui a anterior.
+function analisar(fen, { ms = 800, lance = null, tag = '' } = {}) {
+  return new Promise(ok => {
+    if (tag) {
+      sfFila = sfFila.filter(t => { if (t.tag === tag) { t.ok(null); return false; } return true; });
+      if (sfAtual && sfAtual.tag === tag) { sfAtual.cancelada = true; sfW.postMessage('stop'); }
+    }
+    sfFila.push({ fen, ms, lance, tag, ok });
+    proximaAnalise();
+  });
+}
+function proximaAnalise() {
+  if (!sfPronto || sfAtual || !sfFila.length) return;
+  const t = sfAtual = sfFila.shift();
+  let info = null;
+  sfOuvinte = linha => {
+    const m = linha.match(/^info .*?\bdepth (\d+).*?\bscore (cp|mate) (-?\d+)(?!.*(?:lowerbound|upperbound)).*?\bpv (.+)$/);
+    if (m) info = { prof: +m[1], tipo: m[2], v: +m[3], pv: m[4].trim().split(' ') };
+    if (linha.startsWith('bestmove')) {
+      sfOuvinte = null; sfAtual = null;
+      if (t.cancelada || !info) t.ok(null);
+      else {
+        const sinal = t.fen.split(' ')[1] === 'w' ? 1 : -1;
+        t.ok({ ...info, melhor: linha.split(' ')[1], brancas: info.v * sinal });
+      }
+      proximaAnalise();
+    }
+  };
+  sfW.postMessage('position fen ' + t.fen);
+  sfW.postMessage(`go movetime ${t.ms}` + (t.lance ? ' searchmoves ' + t.lance : ''));
+}
+// Chance de vitória de quem joga, 0 a 100 (fórmula usada pelo Lichess).
+function chance(a) {
+  if (a.tipo === 'mate') return a.v > 0 ? 100 : 0;
+  return 100 / (1 + Math.exp(-0.00368208 * a.v));
+}
+async function atualizarAval() {
+  const barra = $('aval');
+  barra.classList.toggle('on', opcoes.aval);
+  $('left').classList.toggle('comAval', opcoes.aval);
+  if (!opcoes.aval || !sfPronto || !jogo) return;
+  let pct;
+  if (jogo.isCheckmate()) pct = jogo.turn() === 'w' ? 0 : 100;
+  else if (jogo.isGameOver()) pct = 50;
+  else {
+    const fen = jogo.fen(), a = await analisar(fen, { ms: 700, tag: 'aval' });
+    if (!a || fen !== jogo.fen()) return;
+    pct = jogo.turn() === 'w' ? chance(a) : 100 - chance(a);
+    barra.title = a.tipo === 'mate' ? `Mate em ${Math.abs(a.v)} para as ${a.brancas > 0 ? 'brancas' : 'pretas'}`
+      : `Avaliação: ${(a.brancas / 100).toFixed(1)}`;
+  }
+  $('avalBranco').style.height = pct + '%';
+}
+async function darDica() {
+  if (!sfPronto || !E || E.fim || jogo.turn() !== E.cor) return;
+  const fen = jogo.fen();
+  $('txtDica').textContent = 'Calculando…';
+  const a = await analisar(fen, { ms: 1500, tag: 'dica' });
+  if (!a || fen !== jogo.fen()) return;
+  const m = jogarUci(new Chess(fen), a.melhor);
+  $('txtDica').textContent = 'Dica: ' + descrever(m);
+  desenharSeta(m.from, m.to);
+}
+
+/* ================= Revisão dos erros ================= */
+function material(c, cor) {
+  return c.board().flat().reduce((s, p) => s + (p ? (p.color === cor ? 1 : -1) * VALOR[p.type] : 0), 0);
+}
+// Saldo de material ao longo da linha do Stockfish, medido depois de uma sequência de trocas terminar.
+function saldoNaLinha(fen, pv, cor) {
+  const c = new Chess(fen), base = material(c, cor), passos = [];
+  for (const u of pv.slice(0, 8)) {
+    let m; try { m = jogarUci(c, u); } catch (e) { break; }
+    passos.push({ m, saldo: material(c, cor) - base });
+  }
+  let saldo = 0;
+  for (let i = 0; i < Math.min(passos.length, 6); i++) {
+    const prox = passos[i + 1];
+    if (!prox || !prox.m.captured) saldo = passos[i].saldo;
+  }
+  return { saldo, passos };
+}
+function pecas(n) {
+  n = Math.abs(n);
+  if (n === 1) return 'um peão';
+  if (n === 2) return 'o equivalente a dois peões';
+  if (n === 3) return 'o equivalente a um cavalo ou bispo';
+  if (n <= 5) return 'o equivalente a uma torre';
+  if (n < 9) return 'material grande (mais que uma torre)';
+  return 'o equivalente a uma dama ou mais';
+}
+// Só afirma o que dá para conferir na linha calculada: mate e material.
+function explicar(erro) {
+  const { fen, melhor, jogado, cor } = erro, frases = [];
+  if (melhor.tipo === 'mate' && melhor.v > 0) frases.push(`Havia xeque-mate em ${melhor.v}.`);
+  if (jogado.tipo === 'mate' && jogado.v < 0) frases.push(`Seu lance permite que o adversário dê xeque-mate em ${-jogado.v}.`);
+  const depois = saldoNaLinha(fen, jogado.pv, cor), ideal = saldoNaLinha(fen, melhor.pv, cor);
+  if (jogado.tipo === 'mate' && jogado.v < 0) {
+    if (depois.passos[1]) frases.push(`A resposta é: ${descrever(depois.passos[1].m)}.`);
+  } else if (depois.saldo < 0 && depois.saldo < ideal.saldo && depois.passos[1]) {
+    frases.push(`Depois dele, o adversário pode responder: ${descrever(depois.passos[1].m)}. Na linha calculada, você perde ${pecas(depois.saldo)}.`);
+  } else if (ideal.saldo > 0 && ideal.saldo > depois.saldo) {
+    frases.push(`Com o melhor lance você ganharia ${pecas(ideal.saldo)} na linha calculada.`);
+  }
+  if (!frases.length) {
+    if (depois.passos[1]) frases.push(`Resposta mais forte do adversário: ${descrever(depois.passos[1].m)}.`);
+    frases.push(`Não há perda direta de material: o problema é de posição. Sua chance estimada cai de ${Math.round(chance(melhor))}% para ${Math.round(chance(jogado))}%.`);
+  }
+  return frases.join(' ');
+}
+let revisaoId = 0;
+function limparRevisao() { revisaoId++; $('revisao').classList.add('oculto'); $('revisao').textContent = ''; }
+async function revisar() {
+  const caixa = $('revisao');
+  caixa.classList.remove('oculto');
+  if (!sfPronto) { caixa.textContent = 'O Stockfish ainda não está disponível. Use "Analisar meus erros" quando ele carregar.'; return; }
+  const id = ++revisaoId, cor = E.cor;
+  const meus = jogo.history({ verbose: true }).map((m, i) => ({ m, num: Number(m.before.split(' ')[5]) })).filter(x => x.m.color === cor);
+  if (!meus.length) { caixa.textContent = 'Nenhum lance seu para analisar.'; return; }
+  const aviso = t => { if (id === revisaoId) caixa.textContent = t; };
+  // 1ª passada rápida para achar candidatos; 2ª mais longa para confirmar.
+  const candidatos = [];
+  for (let i = 0; i < meus.length; i++) {
+    aviso(`Analisando seus lances… ${i + 1}/${meus.length}`);
+    const x = meus[i], uci = x.m.lan;
+    const melhor = await analisar(x.m.before, { ms: 300 });
+    if (id !== revisaoId) return;
+    if (!melhor || melhor.melhor === uci) continue;
+    const jogado = await analisar(x.m.before, { ms: 300, lance: uci });
+    if (id !== revisaoId) return;
+    if (jogado && chance(melhor) - chance(jogado) >= 4) candidatos.push({ ...x, perda: chance(melhor) - chance(jogado) });
+  }
+  candidatos.sort((a, b) => b.perda - a.perda);
+  const erros = [];
+  const top = candidatos.slice(0, 7);
+  for (let i = 0; i < top.length; i++) {
+    aviso(`Confirmando os principais erros… ${i + 1}/${top.length}`);
+    const x = top[i];
+    const melhor = await analisar(x.m.before, { ms: 1200 });
+    const jogado = await analisar(x.m.before, { ms: 1200, lance: x.m.lan });
+    if (id !== revisaoId) return;
+    if (!melhor || !jogado || melhor.melhor === x.m.lan) continue;
+    const perda = chance(melhor) - chance(jogado);
+    if (perda >= 5) erros.push({ fen: x.m.before, num: x.num, meu: x.m, melhor, jogado, cor, perda });
+  }
+  erros.sort((a, b) => b.perda - a.perda);
+  caixa.textContent = '';
+  const h = document.createElement('b');
+  h.textContent = erros.length ? 'Seus principais erros' : 'O Stockfish não encontrou erros relevantes nos seus lances.';
+  caixa.append(h);
+  for (const e of erros.slice(0, 3)) {
+    const d = document.createElement('div'); d.className = 'erro';
+    const m = jogarUci(new Chess(e.fen), e.melhor.melhor);
+    const linhas = [`Lance ${e.num}: você jogou ${descrever(e.meu)}.`, `Melhor: ${descrever(m)}.`, explicar(e)];
+    linhas.forEach((t, i) => { const p = document.createElement(i === 1 ? 'b' : 'div'); p.textContent = t; d.append(p); });
+    const bt = document.createElement('button'); bt.textContent = 'Ver no tabuleiro';
+    bt.onclick = () => { vista = e.fen; atualizar(); desenharSeta(m.from, m.to); $('status').textContent = 'Posição antes do erro. Toque no tabuleiro para voltar.'; };
+    d.append(bt); caixa.append(d);
+  }
+}
+
+/* ================= Partida ================= */
+let vista = null; // FEN de uma posição antiga sendo exibida
+function salvar() {
+  try {
+    localStorage.setItem('xadrezMaia', JSON.stringify({ E, invertido, opcoes }));
+  } catch (e) { /* modo privado: sem salvar */ }
+}
+function novaPartida({ rating, cor, tempo }) {
+  geracao++; pensando = false; vista = null; selecionada = null; limparRevisao();
+  if (cor === 's') cor = Math.random() < 0.5 ? 'w' : 'b';
+  const base = tempo === '0' ? 0 : Number(tempo.split('+')[0]) * 1000;
+  E = { rating, cor, tempo, relogio: { w: base, b: base }, relogios: [], lances: [], fim: null, data: new Date().toISOString().slice(0, 10).replace(/-/g, '.') };
+  jogo = new Chess();
+  invertido = cor === 'b';
+  montarTabuleiro(); $('aval').classList.toggle('inv', invertido);
+  ultimoTick = performance.now();
+  salvar(); atualizar(); atualizarAval(); vezDoRobo();
+}
+function aplicar(uci) {
+  tick();
+  E.relogios.push({ ...E.relogio });
+  const cor = jogo.turn();
+  jogarUci(jogo, uci);
+  E.lances.push(uci);
+  if (E.tempo !== '0') E.relogio[cor] += Number(E.tempo.split('+')[1]) * 1000;
+  selecionada = null; vista = null;
+  const r = resultadoDasRegras(jogo);
+  if (r) encerrar(r);
+  salvar(); atualizar(); atualizarAval(); vezDoRobo();
+}
+function encerrar(r) {
+  E.fim = r; geracao++; pensando = false;
+  salvar(); atualizar();
+  revisar();
+}
+function voltar() {
+  if (!E || !E.lances.length) return;
+  let n = E.lances.length - 1;
+  // volta até ser a sua vez
+  while (n > 0 && (n % 2 === 0 ? 'w' : 'b') !== E.cor) n--;
+  if ((n % 2 === 0 ? 'w' : 'b') !== E.cor) return;
+  geracao++; pensando = false; vista = null; selecionada = null; limparRevisao();
+  while (E.lances.length > n) { jogo.undo(); E.lances.pop(); E.relogio = E.relogios.pop(); }
+  E.fim = null; ultimoTick = performance.now();
+  salvar(); atualizar(); atualizarAval(); vezDoRobo();
+}
+let ultimoTick = performance.now(), ultimoSalvo = 0;
+function tick() {
+  const agora = performance.now(), dt = agora - ultimoTick;
+  ultimoTick = agora;
+  if (!E || E.tempo === '0' || E.fim || !E.lances.length || document.hidden) return;
+  if (!maiaPronta && jogo.turn() !== E.cor) return;
+  const cor = jogo.turn();
+  E.relogio[cor] = Math.max(0, E.relogio[cor] - dt);
+  if (E.relogio[cor] === 0) {
+    const venc = cor === 'w' ? 'b' : 'w';
+    encerrar(temMaterialParaMate(jogo, venc) ? { r: venc === 'w' ? '1-0' : '0-1', motivo: 'Tempo esgotado' }
+      : { r: '1/2-1/2', motivo: 'Tempo esgotado, mas sem material para mate: empate' });
+  }
+  if (agora - ultimoSalvo > 1000) { ultimoSalvo = agora; salvar(); }
+}
+setInterval(() => { tick(); desenharRelogios(); }, 200);
+// O relógio pausa com a aba escondida.
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (E) salvar(); } else ultimoTick = performance.now(); });
+
+/* ================= Tela ================= */
+const casas = {};
+function montarTabuleiro() {
+  const tab = $('tab'); tab.textContent = '';
+  for (let l = 0; l < 8; l++) for (let c = 0; c < 8; c++) {
+    const col = invertido ? 7 - c : c, lin = invertido ? l + 1 : 8 - l;
+    const s = 'abcdefgh'[col] + lin;
+    const d = document.createElement('div');
+    d.dataset.s = s; casas[s] = d; tab.append(d);
+  }
+}
+function desenharSeta(from, to) {
+  const xy = s => { let x = s.charCodeAt(0) - 97, y = 8 - Number(s[1]); if (invertido) { x = 7 - x; y = 7 - y; } return [x + .5, y + .5]; };
+  const [a, b] = xy(from), [c, d] = xy(to), ang = Math.atan2(d - b, c - a);
+  const bx = c - .35 * Math.cos(ang), by = d - .35 * Math.sin(ang);
+  const p = (g) => `${bx + .25 * Math.cos(ang + g)},${by + .25 * Math.sin(ang + g)}`;
+  $('seta').innerHTML = `<g opacity=".8"><line x1="${a}" y1="${b}" x2="${bx}" y2="${by}" stroke="#1565c0" stroke-width=".18"/><polygon points="${c},${d} ${p(Math.PI / 2)} ${p(-Math.PI / 2)}" fill="#1565c0"/></g>`;
+}
+function fmt(ms) {
+  if (ms < 20000) return (ms / 1000).toFixed(1);
+  const s = Math.ceil(ms / 1000);
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function desenharRelogios() {
+  if (!E) return;
+  const baixo = invertido ? 'b' : 'w';
+  for (const [el, cor] of [['relBaixo', baixo], ['relCima', baixo === 'w' ? 'b' : 'w']]) {
+    const r = $(el);
+    r.classList.toggle('oculto', E.tempo === '0');
+    r.textContent = fmt(E.relogio[cor]);
+    r.classList.toggle('ativo', !E.fim && jogo.turn() === cor);
+    r.classList.toggle('pouco', E.relogio[cor] < 20000);
+  }
+}
+function atualizar() {
+  if (!jogo || !E) return;
+  const c = vista ? new Chess(vista) : jogo;
+  const hist = jogo.history({ verbose: true }), ult = vista ? null : hist[hist.length - 1];
+  const legais = selecionada && !vista ? jogo.moves({ square: selecionada, verbose: true }) : [];
+  $('seta').innerHTML = '';
+  $('txtDica').textContent = '';
+  for (const [s, d] of Object.entries(casas)) {
+    const p = c.get(s), x = s.charCodeAt(0) - 97, y = Number(s[1]) - 1;
+    let cls = 'c' + ((x + y) % 2 === 0 ? ' e' : '');
+    if (ult && (ult.from === s || ult.to === s)) cls += ' ult';
+    if (selecionada === s) cls += ' sel';
+    if (p && p.type === 'k' && p.color === c.turn() && c.isCheck()) cls += ' xeque';
+    const lg = legais.find(m => m.to === s);
+    if (lg) cls += ' leg' + (lg.captured ? ' cap' : '');
+    d.className = cls;
+    let html = '';
+    if (x === (invertido ? 7 : 0)) html += `<span class="coord r">${s[1]}</span>`;
+    if (y === (invertido ? 7 : 0)) html += `<span class="coord f">${s[0]}</span>`;
+    if (p) html += `<img alt="${NOMES[p.type]} ${p.color === 'w' ? 'branco' : 'preto'}" src="${PECAS[p.color + p.type.toUpperCase()]}">`;
+    d.innerHTML = html;
+  }
+  const baixo = invertido ? 'b' : 'w';
+  const nome = cor => {
+    const eu = cor === E.cor;
+    const tomadas = hist.filter(m => m.color === cor && m.captured).reduce((a, m) => a + VALOR[m.captured], 0);
+    const delas = hist.filter(m => m.color !== cor && m.captured).reduce((a, m) => a + VALOR[m.captured], 0);
+    return `${eu ? 'Você' : 'Maia ' + E.rating}<span class="sub">${cor === 'w' ? 'brancas' : 'pretas'}${tomadas > delas ? ' +' + (tomadas - delas) : ''}</span>`;
+  };
+  $('nomeBaixo').innerHTML = nome(baixo);
+  $('nomeCima').innerHTML = nome(baixo === 'w' ? 'b' : 'w');
+  let st;
+  if (E.fim) st = `${E.fim.motivo} (${E.fim.r})`;
+  else if (jogo.turn() === E.cor) st = jogo.isCheck() ? 'Xeque! Sua vez.' : 'Sua vez.';
+  else st = maiaPronta ? `Maia ${E.rating} está pensando…` : 'Aguardando a Maia carregar…';
+  $('status').textContent = st;
+  const l = $('lances'); l.textContent = '';
+  const san = jogo.history();
+  for (let i = 0; i < san.length; i += 2) {
+    for (const [t, cl] of [[(i / 2 + 1) + '.', 'n'], [san[i], ''], [san[i + 1] || '', '']]) {
+      const s = document.createElement('span'); s.textContent = t; s.className = cl; l.append(s);
+    }
+  }
+  l.scrollTop = l.scrollHeight;
+  $('btVoltar').disabled = E.lances.length < (E.cor === 'w' ? 1 : 2);
+  $('btDesistir').disabled = !!E.fim;
+  $('btRevisar').classList.toggle('oculto', !E.fim);
+  $('btDica').classList.toggle('oculto', !opcoes.dica);
+  $('btDica').disabled = !sfPronto || !!E.fim || jogo.turn() !== E.cor;
+  desenharRelogios();
+}
+
+/* ================= Toque e arraste ================= */
+let arrasto = null;
+function podeMexer() { return E && !E.fim && !vista && jogo.turn() === E.cor; }
+function tentar(from, to) {
+  const ops = jogo.moves({ square: from, verbose: true }).filter(m => m.to === to);
+  if (!ops.length) return false;
+  if (ops[0].promotion) {
+    const box = $('promoOps'); box.textContent = '';
+    const g = geracao, fen = jogo.fen();
+    for (const t of PROMO) {
+      const b = document.createElement('button');
+      b.setAttribute('aria-label', NOMES[t]);
+      b.innerHTML = `<img alt="" src="${PECAS[E.cor + t.toUpperCase()]}">`;
+      b.onclick = () => { $('promo').close(); if (g === geracao && fen === jogo.fen()) aplicar(from + to + t); };
+      box.append(b);
+    }
+    selecionada = null; atualizar(); $('promo').showModal();
+  } else aplicar(from + to);
+  return true;
+}
+function ligarTabuleiro() {
+  const tab = $('tab'), f = $('fantasma');
+  const casaEm = e => { const el = document.elementFromPoint(e.clientX, e.clientY); const c = el && el.closest('.c'); return c && c.dataset.s; };
+  tab.addEventListener('pointerdown', e => {
+    if (vista) { vista = null; atualizar(); return; }
+    if (!podeMexer() || e.button > 0) return;
+    const s = casaEm(e); if (!s) return;
+    if (selecionada && selecionada !== s && tentar(selecionada, s)) return;
+    const p = jogo.get(s);
+    if (p && p.color === E.cor) {
+      const jaEra = selecionada === s;
+      selecionada = s; atualizar();
+      arrasto = { s, x: e.clientX, y: e.clientY, moveu: false, jaEra };
+      try { tab.setPointerCapture(e.pointerId); } catch (x) { /* ponteiro já solto */ }
+    } else { selecionada = null; atualizar(); }
+  });
+  tab.addEventListener('pointermove', e => {
+    if (!arrasto) return;
+    if (!arrasto.moveu && Math.hypot(e.clientX - arrasto.x, e.clientY - arrasto.y) < 8) return;
+    const img = casas[arrasto.s].querySelector('img'); if (!img) return;
+    arrasto.moveu = true;
+    const t = casas[arrasto.s].offsetWidth;
+    f.src = img.src; img.style.opacity = .3;
+    Object.assign(f.style, { display: 'block', width: t + 'px', height: t + 'px', left: e.clientX - t / 2 + 'px', top: e.clientY - t * (e.pointerType === 'touch' ? 1.1 : .5) + 'px' });
+  });
+  const soltar = e => {
+    if (!arrasto) return;
+    const a = arrasto; arrasto = null; f.style.display = 'none';
+    if (!podeMexer()) return;
+    const s = e.type === 'pointercancel' ? null : casaEm(e);
+    if (a.moveu) { if (!s || !tentar(a.s, s)) atualizar(); }
+    else if (a.jaEra) { selecionada = null; atualizar(); }
+  };
+  tab.addEventListener('pointerup', soltar);
+  tab.addEventListener('pointercancel', soltar);
+}
+
+/* ================= PGN ================= */
+function gerarPgn() {
+  const c = new Chess();
+  for (const u of E.lances) jogarUci(c, u);
+  const euNome = 'Você', bot = 'Maia-3 ' + E.rating;
+  c.setHeader('Event', 'Treino contra a Maia');
+  c.setHeader('Site', '?');
+  c.setHeader('Date', E.data);
+  c.setHeader('Round', '-');
+  c.setHeader('White', E.cor === 'w' ? euNome : bot);
+  c.setHeader('Black', E.cor === 'b' ? euNome : bot);
+  c.setHeader(E.cor === 'w' ? 'BlackElo' : 'WhiteElo', String(E.rating));
+  c.setHeader('Result', E.fim ? E.fim.r : '*');
+  let pgn = c.pgn({ maxWidth: 80 });
+  const res = E.fim ? E.fim.r : '*';
+  if (!pgn.trim().endsWith(res)) pgn = pgn.trimEnd() + ' ' + res;
+  return pgn + '\n';
+}
+
+/* ================= Início ================= */
+function ligarBotoes() {
+  const sr = $('selRating');
+  for (let r = 600; r <= 2400; r += 200) sr.add(new Option('Maia ' + r, r));
+  sr.value = 1200;
+  $('btNovo').onclick = () => { if (E) { sr.value = E.rating; $('selTempo').value = E.tempo; $('selCor').value = E.cor; } $('dlgNovo').showModal(); };
+  $('btCancelar').onclick = () => $('dlgNovo').close();
+  $('btComecar').onclick = () => { $('dlgNovo').close(); novaPartida({ rating: Number(sr.value), cor: $('selCor').value, tempo: $('selTempo').value }); };
+  $('btVoltar').onclick = voltar;
+  $('btInverter').onclick = () => { invertido = !invertido; montarTabuleiro(); salvar(); atualizar(); $('aval').classList.toggle('inv', invertido); };
+  $('btDesistir').onclick = () => { if (!E.fim && confirm('Desistir desta partida?')) encerrar({ r: E.cor === 'w' ? '0-1' : '1-0', motivo: 'Você desistiu' }); };
+  $('btReiniciar').onclick = () => { if (!E.lances.length || E.fim || confirm('Reiniciar a partida?')) novaPartida(E); };
+  $('btTentar').onclick = iniciarMaia;
+  $('chkDica').onchange = e => { opcoes.dica = e.target.checked; salvar(); atualizar(); };
+  $('chkAval').onchange = e => { opcoes.aval = e.target.checked; salvar(); atualizarAval(); };
+  $('btDica').onclick = darDica;
+  $('btRevisar').onclick = revisar;
+  $('btCopiar').onclick = async () => {
+    const pgn = gerarPgn();
+    try { await navigator.clipboard.writeText(pgn); $('status').textContent = 'PGN copiado.'; }
+    catch (e) { prompt('Copie o PGN:', pgn); }
+  };
+  $('btBaixar').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([gerarPgn()], { type: 'application/x-chess-pgn' }));
+    a.download = 'partida-maia.pgn'; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+}
+async function principal() {
+  try {
+    ({ Chess } = await import(CFG.chess));
+  } catch (e) {
+    $('status').textContent = '';
+    $('carga').innerHTML = '<div class="aviso">Não foi possível carregar o chess.js. Verifique a internet e recarregue a página.</div>';
+    return;
+  }
+  let salvo = null;
+  try { salvo = JSON.parse(localStorage.getItem('xadrezMaia')); } catch (e) { /* ignora */ }
+  if (salvo) Object.assign(opcoes, salvo.opcoes);
+  $('chkDica').checked = opcoes.dica; $('chkAval').checked = opcoes.aval;
+  ligarBotoes(); ligarTabuleiro();
+  let restaurado = false;
+  if (salvo && salvo.E) {
+    try {
+      jogo = new Chess();
+      for (const u of salvo.E.lances) jogarUci(jogo, u);
+      E = salvo.E; invertido = salvo.invertido; restaurado = true;
+    } catch (e) { console.warn('Partida salva inválida', e); }
+  }
+  montarTabuleiro();
+  if (!restaurado) novaPartida({ rating: 1200, cor: 'w', tempo: '0' });
+  else { ultimoTick = performance.now(); atualizar(); }
+  $('aval').classList.toggle('inv', invertido);
+  atualizarAval();
+  iniciarMaia();
+  iniciarStockfish();
+  if (!restaurado) $('dlgNovo').showModal();
+}
+principal();
+</script>
+</body>
+</html>
